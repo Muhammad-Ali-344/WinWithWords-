@@ -30,7 +30,7 @@
       "id": "Q004",
       "category": "Spelling",
       "difficulty": "Medium",
-      "question": "Choose the correctly spelled word:",
+      "question": "Choose the correctly spelled word meaning 'to provide space or adapt':",
       "options": ["Accomodate", "Acommodate", "Accommodate", "Accommadate"],
       "correctAnswerIndex": 2
     },
@@ -59,8 +59,8 @@
       "id": "Q007",
       "category": "Spelling",
       "difficulty": "Hard",
-      "question": "Choose the correctly spelled word:",
-      "options": ["Conscientious", "Concientious", "Conscentious", "Consientious"],
+      "question": "Fill in the missing letters for 'Con___entious' (careful and thorough):",
+      "options": ["sci", "ci", "sc", "si"],
       "correctAnswerIndex": 0
     },
     {
