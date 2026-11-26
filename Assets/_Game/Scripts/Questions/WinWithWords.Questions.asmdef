@@ -1,0 +1,16 @@
+{
+    "name": "WinWithWords.Questions",
+    "rootNamespace": "WinWithWords.Questions",
+    "references": [
+        "WinWithWords.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

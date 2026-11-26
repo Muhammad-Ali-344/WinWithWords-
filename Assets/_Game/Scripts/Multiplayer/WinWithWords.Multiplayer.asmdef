@@ -1,0 +1,17 @@
+{
+    "name": "WinWithWords.Multiplayer",
+    "rootNamespace": "WinWithWords.Multiplayer",
+    "references": [
+        "WinWithWords.Core",
+        "WinWithWords.Questions"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
