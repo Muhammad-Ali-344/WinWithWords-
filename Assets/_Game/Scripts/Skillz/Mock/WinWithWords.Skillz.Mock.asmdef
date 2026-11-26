@@ -1,8 +1,9 @@
 {
-    "name": "WinWithWords.Skillz",
-    "rootNamespace": "WinWithWords.Skillz",
+    "name": "WinWithWords.Skillz.Mock",
+    "rootNamespace": "WinWithWords.Skillz.Mock",
     "references": [
-        "WinWithWords.Core"
+        "WinWithWords.Core",
+        "WinWithWords.Skillz"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -12,5 +13,5 @@
     "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [],
-    "noEngineReferences": false
+    "noEngineReferences": true
 }

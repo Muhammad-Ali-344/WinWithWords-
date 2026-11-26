@@ -6,6 +6,7 @@ using WinWithWords.Core;
 using WinWithWords.Multiplayer;
 using WinWithWords.Questions;
 using WinWithWords.Skillz;
+using WinWithWords.Skillz.Mock;
 
 namespace WinWithWords.Tests.EditMode
 {
