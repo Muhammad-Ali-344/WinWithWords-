@@ -1,0 +1,19 @@
+{
+    "name": "WinWithWords.Gameplay",
+    "rootNamespace": "WinWithWords.Gameplay",
+    "references": [
+        "WinWithWords.Core",
+        "WinWithWords.Questions",
+        "WinWithWords.Multiplayer",
+        "WinWithWords.Skillz"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

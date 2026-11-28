@@ -1,0 +1,20 @@
+{
+    "name": "WinWithWords.Editor",
+    "rootNamespace": "WinWithWords.Editor",
+    "references": [
+        "WinWithWords.App",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

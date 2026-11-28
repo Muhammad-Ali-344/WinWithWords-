@@ -8,7 +8,8 @@
         "WinWithWords.Questions",
         "WinWithWords.Multiplayer",
         "WinWithWords.Skillz",
-        "WinWithWords.Skillz.Mock"
+        "WinWithWords.Skillz.Mock",
+        "WinWithWords.Gameplay"
     ],
     "includePlatforms": [
         "Editor"

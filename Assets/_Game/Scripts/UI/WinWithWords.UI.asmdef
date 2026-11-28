@@ -1,0 +1,21 @@
+{
+    "name": "WinWithWords.UI",
+    "rootNamespace": "WinWithWords.UI",
+    "references": [
+        "WinWithWords.Core",
+        "WinWithWords.Gameplay",
+        "WinWithWords.Skillz",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
