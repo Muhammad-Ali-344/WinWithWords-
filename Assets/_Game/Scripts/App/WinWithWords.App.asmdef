@@ -8,6 +8,7 @@
         "WinWithWords.Skillz",
         "WinWithWords.Skillz.Mock",
         "WinWithWords.Gameplay",
+        "WinWithWords.Audio",
         "WinWithWords.UI"
     ],
     "includePlatforms": [],

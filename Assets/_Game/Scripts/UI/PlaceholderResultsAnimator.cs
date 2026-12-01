@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using WinWithWords.Audio;
 using WinWithWords.Core;
 
 namespace WinWithWords.UI
@@ -22,8 +23,16 @@ namespace WinWithWords.UI
         private MatchOutcome _outcome;
         private float _elapsed;
         private bool _isPlaying;
+        private IAudioService _audioService;
+        private bool _firedSfxPlayed;
+        private bool _explosionSfxPlayed;
 
         public bool IsPlaying => _isPlaying;
+
+        public void AttachAudioService(IAudioService audioService)
+        {
+            _audioService = audioService;
+        }
 
         public void Bind(
             RectTransform localCraft,
@@ -45,7 +54,10 @@ namespace WinWithWords.UI
             _outcome = validatedOutcome;
             _elapsed = 0f;
             _isPlaying = true;
+            _firedSfxPlayed = false;
+            _explosionSfxPlayed = false;
             ResetVisuals();
+            _audioService?.PlaySfx(SoundEffectId.PlaneFlight);
 
             if (_captionText != null)
             {
@@ -111,6 +123,11 @@ namespace WinWithWords.UI
                 }
                 else if (t < 0.58f)
                 {
+                    if (!_firedSfxPlayed)
+                    {
+                        _firedSfxPlayed = true;
+                        _audioService?.PlaySfx(SoundEffectId.PlaneFire);
+                    }
                     // Phase 2: Winner fires placeholder projectile toward loser
                     float p = (t - 0.30f) / 0.28f;
                     winner.anchoredPosition = new Vector2(-170f * dir, 0f);
@@ -121,6 +138,11 @@ namespace WinWithWords.UI
                 }
                 else
                 {
+                    if (!_explosionSfxPlayed)
+                    {
+                        _explosionSfxPlayed = true;
+                        _audioService?.PlaySfx(SoundEffectId.PlaneExplosion);
+                    }
                     // Phase 3: Impact burst + loser exits downward while winner flies on
                     float p = (t - 0.58f) / 0.42f;
                     SetActiveSafe(_projectile, false);

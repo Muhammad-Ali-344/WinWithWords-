@@ -5,6 +5,7 @@
         "WinWithWords.Core",
         "WinWithWords.Gameplay",
         "WinWithWords.Skillz",
+        "WinWithWords.Audio",
         "Unity.TextMeshPro",
         "Unity.InputSystem",
         "UnityEngine.UI"

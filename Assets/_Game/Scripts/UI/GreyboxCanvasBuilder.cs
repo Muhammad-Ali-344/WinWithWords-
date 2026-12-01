@@ -8,12 +8,18 @@ namespace WinWithWords.UI
     public sealed class GreyboxUIRoot
     {
         public Canvas Canvas { get; }
+        public AppShellController AppShell { get; }
         public GameplayUIController GameplayUI { get; }
         public ResultsController ResultsUI { get; }
 
-        public GreyboxUIRoot(Canvas canvas, GameplayUIController gameplayUI, ResultsController resultsUI)
+        public GreyboxUIRoot(
+            Canvas canvas,
+            AppShellController appShell,
+            GameplayUIController gameplayUI,
+            ResultsController resultsUI)
         {
             Canvas = canvas;
+            AppShell = appShell;
             GameplayUI = gameplayUI;
             ResultsUI = resultsUI;
         }
@@ -87,8 +93,19 @@ namespace WinWithWords.UI
             contentRt.offsetMin = new Vector2(40f, 40f);
             contentRt.offsetMax = new Vector2(-40f, -90f);
 
-            // 1) Mock Lobby Panel (shown when returning to Mock Skillz)
-            GameObject lobbyPanel = BuildMockLobbyPanel(contentRoot.transform, font, out UnityEngine.UI.Button startMockMatchButton);
+            // 0) App Shell Panels (Splash, Main Menu, How to Play, Settings)
+            AppShellController appShellController = GreyboxAppShellBuilder.BuildAndAttach(
+                canvasGo,
+                contentRoot.transform,
+                font,
+                GetSolidWhiteSprite());
+
+            // 1) Mock Lobby Panel (shown when entering / returning to Mock Skillz)
+            GameObject lobbyPanel = BuildMockLobbyPanel(
+                contentRoot.transform,
+                font,
+                out UnityEngine.UI.Button startMockMatchButton,
+                out UnityEngine.UI.Button backToMainMenuButton);
             lobbyPanel.SetActive(false);
 
             // 2) Versus & Countdown Panel
@@ -98,6 +115,7 @@ namespace WinWithWords.UI
                 out TextMeshProUGUI vsLocalName,
                 out TextMeshProUGUI vsOpponentName,
                 out TextMeshProUGUI vsCountdown);
+            versusPanel.SetActive(false);
 
             // 3) Gameplay Panel
             GameObject gameplayPanel = BuildGameplayPanel(
@@ -154,7 +172,8 @@ namespace WinWithWords.UI
                 optionButtons,
                 optionBackgrounds,
                 optionLabels,
-                startMockMatchButton);
+                startMockMatchButton,
+                backToMainMenuButton);
 
             ResultsController resultsController = canvasGo.AddComponent<ResultsController>();
             resultsController.Bind(
@@ -168,18 +187,19 @@ namespace WinWithWords.UI
                 returnSkillzButton,
                 animator);
 
-            return new GreyboxUIRoot(canvas, gameplayController, resultsController);
+            return new GreyboxUIRoot(canvas, appShellController, gameplayController, resultsController);
         }
 
         private static GameObject BuildMockLobbyPanel(
             Transform parent,
             TMP_FontAsset font,
-            out UnityEngine.UI.Button startButton)
+            out UnityEngine.UI.Button startButton,
+            out UnityEngine.UI.Button backToMainMenuButton)
         {
             GameObject panel = CreateVerticalContainer("MockLobbyPanel", parent, 32f);
             StretchFull(panel.GetComponent<RectTransform>());
 
-            AddSpacer(panel.transform, 160f);
+            AddSpacer(panel.transform, 140f);
 
             TextMeshProUGUI title = CreateText(
                 "LobbyTitle", panel.transform, font, "WIN WITH WORDS", 68f, FontStyles.Bold,
@@ -192,13 +212,17 @@ namespace WinWithWords.UI
                 30f, FontStyles.Normal, GreyboxUITheme.TextSecondary, TextAlignmentOptions.Center);
             AddLayoutElement(subtitle.gameObject, preferredHeight: 110f);
 
-            AddSpacer(panel.transform, 80f);
+            AddSpacer(panel.transform, 70f);
 
             startButton = CreateActionButton(
                 "StartMockMatchButton", panel.transform, font,
                 "START NEW [MOCK] 1V1 MATCH", GreyboxUITheme.AccentGold, GreyboxUITheme.TextDark, 120f);
 
-            AddSpacer(panel.transform, 200f);
+            backToMainMenuButton = CreateActionButton(
+                "BackToMainMenuButton", panel.transform, font,
+                "BACK TO MAIN MENU", GreyboxUITheme.ButtonDefault, GreyboxUITheme.TextPrimary, 104f);
+
+            AddSpacer(panel.transform, 160f);
             return panel;
         }
 

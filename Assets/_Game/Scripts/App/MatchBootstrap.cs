@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using WinWithWords.Audio;
 using WinWithWords.Core;
 using WinWithWords.Gameplay;
 using WinWithWords.Questions;
@@ -11,20 +12,35 @@ using WinWithWords.UI;
 
 namespace WinWithWords.App
 {
+    public enum SkillzProviderMode
+    {
+        AutoRealOnDeviceMockInEditor = 0,
+        ForceRealSkillzSdk = 1,
+        ForceMockSkillz = 2
+    }
+
     /// <summary>
-    /// Composition Root for the playable greybox match scene.
-    /// This is the ONLY runtime class that selects MockSkillzService and LocalSimulatedTransport.
-    /// Replacing MockSkillzService with the real SkillzSdkService later requires swapping only this bootstrap.
+    /// Composition Root for Win With Words.
+    /// Wires Splash -> Main Menu -> How to Play / Settings -> Skillz (Real SDK or Mock) -> 8-Question Match -> Results.
+    /// Gameplay and UI depend ONLY on ISkillzService (Contracts) and never touch MockSkillzService or Skillz SDK directly.
     /// </summary>
     public sealed class MatchBootstrap : MonoBehaviour
     {
+        [Header("Competition Platform Mode")]
+        [SerializeField] private SkillzProviderMode _skillzMode = SkillzProviderMode.AutoRealOnDeviceMockInEditor;
+
+        [Header("App Shell Settings")]
+        [SerializeField, Range(0f, 3f)] private float _splashDurationSeconds = 1.2f;
+        [SerializeField] private bool _skipMenuDirectlyToMatch = false;
+        [SerializeField] private AppLegalLinks _legalLinks = new AppLegalLinks();
+
         [Header("Proposed Match Defaults (Configurable - Pending Client Approval)")]
         [SerializeField, Range(3, 30)] private int _questionDurationSeconds = 10;
         [SerializeField, Range(1, 5)] private int _countdownSeconds = 3;
         [SerializeField, Range(1, 5)] private int _revealSeconds = 2;
         [SerializeField] private bool _allowEarlyQuestionTransition = false;
 
-        [Header("Local [MOCK] Opponent Settings")]
+        [Header("Local [MOCK] Opponent Settings (Until Real Online Server Is Connected)")]
         [SerializeField, Range(0f, 1f)] private float _mockOpponentAccuracy = 0.70f;
         [SerializeField] private int _mockOpponentMinReactionMs = 1_800;
         [SerializeField] private int _mockOpponentMaxReactionMs = 7_500;
@@ -32,52 +48,104 @@ namespace WinWithWords.App
         [Header("Question Bank Override (Optional)")]
         [SerializeField] private TextAsset _questionBankOverride = null;
 
+        private SettingsManager _settingsManager;
+        private AudioManager _audioManager;
         private MockSkillzService _mockSkillzService;
         private ISkillzService _skillzService;
         private QuestionManager _questionManager;
         private LocalSimulatedTransport _localTransport;
         private MatchManager _matchManager;
         private GreyboxUIRoot _uiRoot;
+
         private double _lastRealtimeSeconds;
+        private bool _inSplashSequence;
+        private float _splashElapsedSeconds;
 
         private void Awake()
         {
             Screen.orientation = ScreenOrientation.Portrait;
 
+            _settingsManager = new SettingsManager(new PlayerPrefsSettingsStore());
+            _audioManager = GetComponent<AudioManager>();
+            if (_audioManager == null)
+                _audioManager = gameObject.AddComponent<AudioManager>();
+            _audioManager.Initialize(_settingsManager);
+
             _uiRoot = GreyboxCanvasBuilder.Build(transform);
+            _uiRoot.AppShell.AttachServices(_settingsManager, _audioManager, _legalLinks);
+            _uiRoot.GameplayUI.AttachAudioService(_audioManager);
+            _uiRoot.ResultsUI.AttachAudioService(_audioManager);
+
+            _uiRoot.AppShell.PlayRequested += HandleEnterSkillzFlow;
             _uiRoot.GameplayUI.StartMockMatchRequested += StartNewMockMatch;
-            _uiRoot.ResultsUI.PlayAgainRequested += StartNewMockMatch;
-            _uiRoot.ResultsUI.ReturnToSkillzRequested += HandleReturnToMockSkillz;
+            _uiRoot.GameplayUI.BackToMainMenuRequested += HandleBackToMainMenu;
+            _uiRoot.ResultsUI.PlayAgainRequested += HandlePlayAgainRequested;
+            _uiRoot.ResultsUI.ReturnToSkillzRequested += HandleReturnToSkillz;
 
             InitializeQuestionBank();
-            InitializeMockSkillz();
+            InitializeSkillzProvider();
         }
 
         private void Start()
         {
             _lastRealtimeSeconds = Time.realtimeSinceStartupAsDouble;
-            StartNewMockMatch();
+
+            if (_skipMenuDirectlyToMatch && _skillzService.IsMockProvider)
+            {
+                _uiRoot.AppShell.HideAllShellPanels();
+                StartNewMockMatch();
+                return;
+            }
+
+            _inSplashSequence = true;
+            _splashElapsedSeconds = 0f;
+            _uiRoot.AppShell.ShowSplash();
+            string label = _skillzService.IsMockProvider
+                ? "Initializing [MOCK] Skillz & word bank..."
+                : "Initializing Skillz Sandbox & word bank...";
+            _uiRoot.AppShell.UpdateSplashProgress(0.25f, label, _skillzService.IsMockProvider);
         }
 
         private void Update()
         {
-            // Use monotonic realtimeSinceStartupAsDouble so minimizing/focus loss does NOT pause match timers
             double nowSeconds = Time.realtimeSinceStartupAsDouble;
             long deltaMs = (long)Math.Round((nowSeconds - _lastRealtimeSeconds) * 1000.0);
             _lastRealtimeSeconds = nowSeconds;
 
-            if (deltaMs > 0)
-            {
-                if (_localTransport != null && _matchManager != null && _matchManager.CurrentState != MatchState.Results)
-                {
-                    _localTransport.AdvanceTime(deltaMs);
-                    _matchManager.Tick(deltaMs, _localTransport.CurrentServerTimeMs);
-                }
+            if (deltaMs <= 0)
+                return;
 
-                if (_uiRoot != null && _uiRoot.ResultsUI != null && _uiRoot.ResultsUI.Animator != null && _uiRoot.ResultsUI.Animator.IsPlaying)
+            float deltaSec = deltaMs / 1000f;
+
+            if (_inSplashSequence)
+            {
+                _splashElapsedSeconds += deltaSec;
+                float progress = _splashDurationSeconds > 0f
+                    ? Mathf.Clamp01(_splashElapsedSeconds / _splashDurationSeconds)
+                    : 1f;
+
+                _uiRoot.AppShell.UpdateSplashProgress(
+                    progress,
+                    progress < 0.85f ? "Loading validated trivia bank..." : "Ready!",
+                    _skillzService.IsMockProvider);
+
+                if (progress >= 1f)
                 {
-                    _uiRoot.ResultsUI.Animator.TickAnimation(deltaMs / 1000f);
+                    _inSplashSequence = false;
+                    _uiRoot.AppShell.ShowMainMenu();
                 }
+                return;
+            }
+
+            if (_localTransport != null && _matchManager != null && _matchManager.CurrentState != MatchState.Results)
+            {
+                _localTransport.AdvanceTime(deltaMs);
+                _matchManager.Tick(deltaMs, _localTransport.CurrentServerTimeMs);
+            }
+
+            if (_uiRoot != null && _uiRoot.ResultsUI != null && _uiRoot.ResultsUI.Animator != null && _uiRoot.ResultsUI.Animator.IsPlaying)
+            {
+                _uiRoot.ResultsUI.Animator.TickAnimation(deltaSec);
             }
         }
 
@@ -85,11 +153,21 @@ namespace WinWithWords.App
         {
             CleanupActiveMatch();
 
+            if (_skillzService != null)
+            {
+                _skillzService.MatchWillBegin -= HandleRealSkillzMatchWillBegin;
+                _skillzService.SkillzWillExit -= HandleSkillzWillExit;
+                if (_skillzService is IDisposable disposable)
+                    disposable.Dispose();
+            }
+
             if (_uiRoot != null)
             {
+                _uiRoot.AppShell.PlayRequested -= HandleEnterSkillzFlow;
                 _uiRoot.GameplayUI.StartMockMatchRequested -= StartNewMockMatch;
-                _uiRoot.ResultsUI.PlayAgainRequested -= StartNewMockMatch;
-                _uiRoot.ResultsUI.ReturnToSkillzRequested -= HandleReturnToMockSkillz;
+                _uiRoot.GameplayUI.BackToMainMenuRequested -= HandleBackToMainMenu;
+                _uiRoot.ResultsUI.PlayAgainRequested -= HandlePlayAgainRequested;
+                _uiRoot.ResultsUI.ReturnToSkillzRequested -= HandleReturnToSkillz;
             }
         }
 
@@ -111,7 +189,7 @@ namespace WinWithWords.App
 
             if (string.IsNullOrWhiteSpace(rawJson))
             {
-                Debug.LogError("[WinWithWords] Question bank JSON not found.");
+                Debug.LogError("[WinWithWords] Question bank JSON not found. Assign _questionBankOverride on MatchBootstrap for mobile builds.");
                 return;
             }
 
@@ -123,27 +201,88 @@ namespace WinWithWords.App
             }
         }
 
-        private void InitializeMockSkillz()
+        private void InitializeSkillzProvider()
         {
+            bool useRealSdk = ShouldUseRealSkillzSdk();
+            if (useRealSdk && SkillzServiceRegistry.TryCreateRealService(out ISkillzService realService))
+            {
+                _skillzService = realService;
+                _skillzService.MatchWillBegin += HandleRealSkillzMatchWillBegin;
+                _skillzService.SkillzWillExit += HandleSkillzWillExit;
+                _skillzService.Initialize(string.Empty, SkillzEnvironment.Sandbox);
+                _uiRoot.GameplayUI.SetEnvironmentBanner(
+                    "[SKILLZ SANDBOX SDK • LOCAL TRANSPORT — ONLINE SERVER PENDING]");
+                return;
+            }
+
             var mockConfig = MockSkillzConfig.CreateDefault();
             _mockSkillzService = new MockSkillzService(mockConfig);
             _skillzService = _mockSkillzService;
-
             _skillzService.Initialize(mockConfig.MockGameId, SkillzEnvironment.Sandbox);
+        }
+
+        private bool ShouldUseRealSkillzSdk()
+        {
+            switch (_skillzMode)
+            {
+                case SkillzProviderMode.ForceRealSkillzSdk:
+                    return true;
+                case SkillzProviderMode.ForceMockSkillz:
+                    return false;
+                default:
+                    return !Application.isEditor;
+            }
+        }
+
+        private void HandleEnterSkillzFlow()
+        {
+            _uiRoot.ResultsUI.Hide();
+
+            if (!_skillzService.IsMockProvider)
+            {
+                // Official Skillz SDK owns tournament selection & matchmaking UI
+                _uiRoot.GameplayUI.HideAllMatchPanels();
+                _skillzService.LaunchSkillzUI();
+                return;
+            }
+
             _skillzService.LaunchSkillzUI();
+            _uiRoot.GameplayUI.ShowMockLobby();
+        }
+
+        private void HandleRealSkillzMatchWillBegin(SkillzMatchInfo matchInfo)
+        {
+            StartMatchWithInfo(matchInfo);
+        }
+
+        private void HandleSkillzWillExit()
+        {
+            HandleBackToMainMenu();
+        }
+
+        private void HandleBackToMainMenu()
+        {
+            CleanupActiveMatch();
+            _uiRoot.ResultsUI.Hide();
+            _uiRoot.GameplayUI.HideAllMatchPanels();
+            _uiRoot.AppShell.ShowMainMenu();
+        }
+
+        private void HandlePlayAgainRequested()
+        {
+            if (!_skillzService.IsMockProvider)
+            {
+                HandleReturnToSkillz();
+                return;
+            }
+
+            StartNewMockMatch();
         }
 
         private void StartNewMockMatch()
         {
-            CleanupActiveMatch();
-
-            if (_questionManager == null || _questionManager.AvailableQuestionCount < MatchConfig.ConfirmedQuestionsPerMatch)
-            {
-                Debug.LogError("[WinWithWords] Cannot start match: insufficient validated questions.");
+            if (_mockSkillzService == null)
                 return;
-            }
-
-            _uiRoot.ResultsUI.Hide();
 
             if (!_mockSkillzService.StartMockMatchmaking("MOCK_TOURN_PRACTICE_01"))
             {
@@ -158,6 +297,22 @@ namespace WinWithWords.App
                 return;
             }
 
+            StartMatchWithInfo(matchInfo);
+        }
+
+        private void StartMatchWithInfo(SkillzMatchInfo matchInfo)
+        {
+            CleanupActiveMatch();
+
+            if (_questionManager == null || _questionManager.AvailableQuestionCount < MatchConfig.ConfirmedQuestionsPerMatch)
+            {
+                Debug.LogError("[WinWithWords] Cannot start match: insufficient validated questions.");
+                return;
+            }
+
+            _uiRoot.AppShell.HideAllShellPanels();
+            _uiRoot.ResultsUI.Hide();
+
             var matchConfig = new MatchConfig(
                 questionsPerMatch: MatchConfig.ConfirmedQuestionsPerMatch,
                 optionsPerQuestion: MatchConfig.ConfirmedOptionsPerQuestion,
@@ -166,7 +321,10 @@ namespace WinWithWords.App
                 questionRevealDurationMs: _revealSeconds * 1000,
                 allowEarlyQuestionTransition: _allowEarlyQuestionTransition);
 
-            IReadOnlyList<QuestionRecord> matchQuestions = _questionManager.SelectMatchQuestions(matchConfig.QuestionsPerMatch);
+            int? seed = matchInfo.MatchId != null ? matchInfo.MatchId.GetHashCode() : (int?)null;
+            IReadOnlyList<QuestionRecord> matchQuestions = _questionManager.SelectMatchQuestions(
+                matchConfig.QuestionsPerMatch,
+                deterministicSeed: seed);
 
             var opponentConfig = new SimulatedOpponentConfig
             {
@@ -192,8 +350,11 @@ namespace WinWithWords.App
             _matchManager.MatchFinished += HandleMatchFinished;
 
             _uiRoot.GameplayUI.AttachMatchManager(_matchManager);
-            _uiRoot.GameplayUI.SetEnvironmentBanner(
-                $"[MOCK SKILLZ • LOCAL SIMULATED 1V1 • {matchInfo.MatchId} — NOT ONLINE]");
+
+            string banner = _skillzService.IsMockProvider
+                ? $"[MOCK SKILLZ • LOCAL SIMULATED 1V1 • {matchInfo.MatchId} — NOT ONLINE]"
+                : $"[SKILLZ SANDBOX • {matchInfo.MatchId} • LOCAL TRANSPORT — ONLINE SERVER PENDING]";
+            _uiRoot.GameplayUI.SetEnvironmentBanner(banner);
 
             _matchManager.StartMatchSession(matchInfo);
             _lastRealtimeSeconds = Time.realtimeSinceStartupAsDouble;
@@ -204,13 +365,21 @@ namespace WinWithWords.App
             _uiRoot.ResultsUI.Show(summary);
         }
 
-        private void HandleReturnToMockSkillz()
+        private void HandleReturnToSkillz()
         {
             if (_matchManager != null)
                 _matchManager.RequestReturnToSkillz();
 
             _uiRoot.ResultsUI.Hide();
-            _uiRoot.GameplayUI.ShowMockLobby();
+
+            if (_skillzService.IsMockProvider)
+            {
+                _uiRoot.GameplayUI.ShowMockLobby();
+            }
+            else
+            {
+                _uiRoot.GameplayUI.HideAllMatchPanels();
+            }
         }
 
         private void CleanupActiveMatch()

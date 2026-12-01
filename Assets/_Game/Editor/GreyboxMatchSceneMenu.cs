@@ -39,15 +39,56 @@ namespace WinWithWords.Editor
 
             // 3. MatchBootstrap Composition Root
             var bootstrapGo = new GameObject("MatchBootstrap");
-            bootstrapGo.AddComponent<MatchBootstrap>();
+            MatchBootstrap bootstrap = bootstrapGo.AddComponent<MatchBootstrap>();
+
+            // Wire default sample question bank TextAsset so Android/iOS builds load it without File.ReadAllText
+            TextAsset sampleBank = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Game/Data/questions_sample_v1.json");
+            if (sampleBank != null)
+            {
+                var so = new SerializedObject(bootstrap);
+                SerializedProperty bankProp = so.FindProperty("_questionBankOverride");
+                if (bankProp != null)
+                {
+                    bankProp.objectReferenceValue = sampleBank;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
 
             string dir = Path.GetDirectoryName(ScenePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
+            EnsureSceneInBuildSettings(ScenePath);
             AssetDatabase.Refresh();
-            Debug.Log($"[WinWithWords] Saved playable greybox scene at {ScenePath}. Press Play to run a full 8-question [MOCK] match!");
+            Debug.Log($"[WinWithWords] Saved playable greybox scene at {ScenePath} and registered in Build Settings.");
+        }
+
+        [MenuItem("Win With Words/Sync Scenes to Build Settings")]
+        public static void SyncAllScenesToBuildSettings()
+        {
+            EnsureSceneInBuildSettings(ScenePath);
+            Debug.Log("[WinWithWords] Build Settings scene list updated.");
+        }
+
+        private static void EnsureSceneInBuildSettings(string scenePath)
+        {
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            bool exists = false;
+            for (int i = 0; i < scenes.Count; i++)
+            {
+                if (scenes[i].path == scenePath)
+                {
+                    scenes[i].enabled = true;
+                    exists = true;
+                    break;
+                }
+            }
+
+            if (!exists)
+                scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         [MenuItem("Win With Words/Open Playable Greybox Scene")]

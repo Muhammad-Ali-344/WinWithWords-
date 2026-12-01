@@ -9,7 +9,9 @@
         "WinWithWords.Multiplayer",
         "WinWithWords.Skillz",
         "WinWithWords.Skillz.Mock",
-        "WinWithWords.Gameplay"
+        "WinWithWords.Gameplay",
+        "WinWithWords.Audio",
+        "WinWithWords.UI"
     ],
     "includePlatforms": [
         "Editor"

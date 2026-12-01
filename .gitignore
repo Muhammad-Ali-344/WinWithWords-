@@ -46,6 +46,8 @@ sysinfo.txt
 *.ipa
 *.xcarchive
 *.unitypackage
+*.tgz
+/ThirdPartyPackages/
 *.app
 crashlytics-build.properties
 

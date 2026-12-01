@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using WinWithWords.Audio;
 using WinWithWords.Core;
 using WinWithWords.Gameplay;
 
@@ -20,11 +21,18 @@ namespace WinWithWords.UI
         private UnityEngine.UI.Button _playAgainButton;
         private UnityEngine.UI.Button _returnToSkillzButton;
         private PlaceholderResultsAnimator _animator;
+        private IAudioService _audioService;
 
         public event Action PlayAgainRequested;
         public event Action ReturnToSkillzRequested;
 
         public PlaceholderResultsAnimator Animator => _animator;
+
+        public void AttachAudioService(IAudioService audioService)
+        {
+            _audioService = audioService;
+            _animator?.AttachAudioService(audioService);
+        }
 
         public void Bind(
             GameObject resultsPanel,
@@ -48,10 +56,18 @@ namespace WinWithWords.UI
             _animator = animator;
 
             if (_playAgainButton != null)
-                _playAgainButton.onClick.AddListener(() => PlayAgainRequested?.Invoke());
+                _playAgainButton.onClick.AddListener(() =>
+                {
+                    _audioService?.PlaySfx(SoundEffectId.ButtonClick);
+                    PlayAgainRequested?.Invoke();
+                });
 
             if (_returnToSkillzButton != null)
-                _returnToSkillzButton.onClick.AddListener(() => ReturnToSkillzRequested?.Invoke());
+                _returnToSkillzButton.onClick.AddListener(() =>
+                {
+                    _audioService?.PlaySfx(SoundEffectId.ButtonClick);
+                    ReturnToSkillzRequested?.Invoke();
+                });
 
             Hide();
         }
@@ -119,6 +135,11 @@ namespace WinWithWords.UI
 
             if (_animator != null)
                 _animator.Play(summary.Outcome);
+
+            if (summary.Outcome == MatchOutcome.Victory)
+                _audioService?.PlaySfx(SoundEffectId.Victory);
+            else if (summary.Outcome == MatchOutcome.Defeat)
+                _audioService?.PlaySfx(SoundEffectId.Defeat);
         }
 
         public void Hide()

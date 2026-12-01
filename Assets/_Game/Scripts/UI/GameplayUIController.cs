@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using WinWithWords.Audio;
 using WinWithWords.Core;
 using WinWithWords.Gameplay;
 using WinWithWords.Skillz;
@@ -39,12 +40,20 @@ namespace WinWithWords.UI
         private UnityEngine.UI.Image[] _optionBackgrounds;
         private TextMeshProUGUI[] _optionLabels;
         private UnityEngine.UI.Button _startMockMatchButton;
+        private UnityEngine.UI.Button _backToMainMenuButton;
 
         private MatchManager _matchManager;
+        private IAudioService _audioService;
         private int? _localSelectedIndex;
         private string[] _currentOptions = Array.Empty<string>();
 
         public event Action StartMockMatchRequested;
+        public event Action BackToMainMenuRequested;
+
+        public void AttachAudioService(IAudioService audioService)
+        {
+            _audioService = audioService;
+        }
 
         public void Bind(
             GameObject mockLobbyPanel,
@@ -67,7 +76,8 @@ namespace WinWithWords.UI
             UnityEngine.UI.Button[] optionButtons,
             UnityEngine.UI.Image[] optionBackgrounds,
             TextMeshProUGUI[] optionLabels,
-            UnityEngine.UI.Button startMockMatchButton)
+            UnityEngine.UI.Button startMockMatchButton,
+            UnityEngine.UI.Button backToMainMenuButton = null)
         {
             _mockLobbyPanel = mockLobbyPanel;
             _versusPanel = versusPanel;
@@ -90,6 +100,7 @@ namespace WinWithWords.UI
             _optionBackgrounds = optionBackgrounds;
             _optionLabels = optionLabels;
             _startMockMatchButton = startMockMatchButton;
+            _backToMainMenuButton = backToMainMenuButton;
 
             if (_optionButtons != null)
             {
@@ -102,7 +113,20 @@ namespace WinWithWords.UI
 
             if (_startMockMatchButton != null)
             {
-                _startMockMatchButton.onClick.AddListener(() => StartMockMatchRequested?.Invoke());
+                _startMockMatchButton.onClick.AddListener(() =>
+                {
+                    _audioService?.PlaySfx(SoundEffectId.ButtonClick);
+                    StartMockMatchRequested?.Invoke();
+                });
+            }
+
+            if (_backToMainMenuButton != null)
+            {
+                _backToMainMenuButton.onClick.AddListener(() =>
+                {
+                    _audioService?.PlaySfx(SoundEffectId.ButtonClick);
+                    BackToMainMenuRequested?.Invoke();
+                });
             }
         }
 
@@ -148,6 +172,14 @@ namespace WinWithWords.UI
             SetPanelActive(_mockLobbyPanel, true);
             SetPanelActive(_versusPanel, false);
             SetPanelActive(_gameplayPanel, false);
+            _audioService?.PlayMusic(MusicTrackId.MenuTheme);
+        }
+
+        public void HideAllMatchPanels()
+        {
+            SetPanelActive(_mockLobbyPanel, false);
+            SetPanelActive(_versusPanel, false);
+            SetPanelActive(_gameplayPanel, false);
         }
 
         public void SetEnvironmentBanner(string text)
@@ -174,6 +206,8 @@ namespace WinWithWords.UI
             SetPanelActive(_mockLobbyPanel, false);
             SetPanelActive(_versusPanel, true);
             SetPanelActive(_gameplayPanel, false);
+            _audioService?.PlayMusic(MusicTrackId.MatchTheme);
+            _audioService?.PlaySfx(SoundEffectId.MatchStart);
 
             if (_versusLocalNameText != null) _versusLocalNameText.text = matchInfo.LocalPlayerName;
             if (_versusOpponentNameText != null) _versusOpponentNameText.text = matchInfo.OpponentPlayerName;
@@ -239,6 +273,7 @@ namespace WinWithWords.UI
         private void HandleLocalAnswerLocked(int questionIndex, int lockedOptionIndex)
         {
             _localSelectedIndex = lockedOptionIndex;
+            _audioService?.PlaySfx(SoundEffectId.AnswerLock);
 
             for (int i = 0; i < _optionButtons.Length; i++)
             {
@@ -300,16 +335,19 @@ namespace WinWithWords.UI
                 {
                     _feedbackBannerText.text = "TIME UP — Unanswered (+0 pts)";
                     _feedbackBannerText.color = GreyboxUITheme.ButtonWrong;
+                    _audioService?.PlaySfx(SoundEffectId.AnswerIncorrect);
                 }
                 else if (localResult.IsCorrect)
                 {
                     _feedbackBannerText.text = $"CORRECT!  +{localResult.PointsAwarded:N0} pts";
                     _feedbackBannerText.color = GreyboxUITheme.ButtonCorrect;
+                    _audioService?.PlaySfx(SoundEffectId.AnswerCorrect);
                 }
                 else
                 {
                     _feedbackBannerText.text = "INCORRECT (+0 pts)";
                     _feedbackBannerText.color = GreyboxUITheme.ButtonWrong;
+                    _audioService?.PlaySfx(SoundEffectId.AnswerIncorrect);
                 }
             }
         }
@@ -334,6 +372,8 @@ namespace WinWithWords.UI
         {
             if (_timerFillImage != null)
                 _timerFillImage.color = GreyboxUITheme.TimerWarningFill;
+
+            _audioService?.PlaySfx(SoundEffectId.TimerWarning);
         }
 
         private void HandleMatchFinished(MatchFinalSummary summary)
