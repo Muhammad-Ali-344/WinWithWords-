@@ -1,0 +1,17 @@
+{
+  "name": "WinWithWords.Multiplayer.SkillzSync",
+  "rootNamespace": "WinWithWords.Multiplayer.SkillzSync",
+  "references": [
+    "WinWithWords.Core",
+    "WinWithWords.Multiplayer"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

@@ -12,7 +12,7 @@ namespace WinWithWords.Skillz.Real
     /// at runtime so Gameplay and UI remain 100% decoupled from Skillz SDK concrete types.
     /// Completely isolated from WinWithWords.Skillz.Mock.
     /// </summary>
-    public sealed class SkillzSdkService : ISkillzService, IDisposable
+    public sealed class SkillzSdkService : ISkillzService, ISkillzLiveScoreReporter, IDisposable
     {
         private static readonly IReadOnlyList<SkillzTournamentInfo> EmptyTournaments = Array.Empty<SkillzTournamentInfo>();
 
@@ -163,6 +163,21 @@ namespace WinWithWords.Skillz.Real
         {
             SetMatchmakingState(SkillzMatchmakingState.InLobby);
             SkillzCrossPlatform.ReturnToSkillz();
+        }
+
+        public void UpdatePlayersCurrentScore(int authoritativeCurrentScore)
+        {
+            if (_isDisposed || authoritativeCurrentScore < 0)
+                return;
+
+            try
+            {
+                SkillzCrossPlatform.UpdatePlayersCurrentScore(authoritativeCurrentScore);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[WinWithWords.Skillz.Real] UpdatePlayersCurrentScore failed: {ex.Message}");
+            }
         }
 
         public void Dispose()

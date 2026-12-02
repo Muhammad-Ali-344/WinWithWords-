@@ -1,0 +1,8 @@
+table ServerEvent {
+    opcode: short = 14;
+    sequence: long = 0;
+    eventType: short = 0;
+    questionIndex: int = -1;
+    serverTimeMs: long = 0;
+    payloadJson: string;
+}

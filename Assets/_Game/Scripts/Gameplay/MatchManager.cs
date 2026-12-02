@@ -207,6 +207,8 @@ namespace WinWithWords.Gameplay
                 _stateMachine.TransitionTo(MatchState.Terminated);
 
             _skillzService.AbortMatch(reason);
+            if (_transport is IMultiplayerForfeitSender forfeitSender)
+                forfeitSender.SendForfeit();
             _transport.Disconnect();
             ErrorOccurred?.Invoke(reason ?? "Match aborted.");
         }
@@ -265,6 +267,16 @@ namespace WinWithWords.Gameplay
                     HandleScoreUpdated(envelope.Payload as ScoreUpdatedPayload);
                     break;
 
+                case MatchEventType.PlayerDisconnected:
+                    var disconnected = envelope.Payload as PlayerDisconnectedPayload;
+                    if (disconnected != null)
+                        ErrorOccurred?.Invoke($"Player {disconnected.DisconnectedPlayerId} disconnected (match timer continues).");
+                    break;
+
+                case MatchEventType.PlayerReconnected:
+                    // Authoritative resync follows via ScoreUpdated + QuestionStarted without pausing the timer.
+                    break;
+
                 case MatchEventType.MatchCompleted:
                     HandleMatchCompleted(envelope.Payload as MatchCompletedPayload);
                     break;
@@ -281,16 +293,28 @@ namespace WinWithWords.Gameplay
             if (payload == null)
                 return;
 
-            if (!_stateMachine.CanTransitionTo(MatchState.QuestionActive))
-                return;
+            bool isResyncSameQuestion = payload.QuestionIndex == CurrentQuestionIndex &&
+                                        (_stateMachine.CurrentState == MatchState.QuestionActive ||
+                                         _stateMachine.CurrentState == MatchState.AnswerLocked);
 
-            _inPreMatchCountdown = false;
-            CurrentQuestionIndex = payload.QuestionIndex;
-            CurrentQuestion = payload;
-            HasLockedLocalAnswer = false;
-            LocalLockedOptionIndex = null;
+            if (!isResyncSameQuestion)
+            {
+                if (!_stateMachine.CanTransitionTo(MatchState.QuestionActive))
+                    return;
 
-            _stateMachine.TransitionTo(MatchState.QuestionActive);
+                _inPreMatchCountdown = false;
+                CurrentQuestionIndex = payload.QuestionIndex;
+                CurrentQuestion = payload;
+                HasLockedLocalAnswer = false;
+                LocalLockedOptionIndex = null;
+
+                _stateMachine.TransitionTo(MatchState.QuestionActive);
+            }
+            else
+            {
+                CurrentQuestion = payload;
+            }
+
             _questionTimer.StartWindow(payload.StartServerTimeMs, payload.DeadlineServerTimeMs);
 
             QuestionPresented?.Invoke(payload);
@@ -328,6 +352,9 @@ namespace WinWithWords.Gameplay
                     OpponentCorrectCount = entry.CorrectCount;
                 }
             }
+
+            if (_skillzService is ISkillzLiveScoreReporter liveScoreReporter)
+                liveScoreReporter.UpdatePlayersCurrentScore(LocalScore);
 
             ScoresUpdated?.Invoke(LocalScore, OpponentScore);
         }

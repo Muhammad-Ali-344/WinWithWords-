@@ -5,6 +5,8 @@ using UnityEngine;
 using WinWithWords.Audio;
 using WinWithWords.Core;
 using WinWithWords.Gameplay;
+using WinWithWords.Multiplayer;
+using WinWithWords.Multiplayer.SkillzSync;
 using WinWithWords.Questions;
 using WinWithWords.Skillz;
 using WinWithWords.Skillz.Mock;
@@ -19,6 +21,13 @@ namespace WinWithWords.App
         ForceMockSkillz = 2
     }
 
+    public enum SyncTransportMode
+    {
+        AutoUseSkillzSyncWhenEndpointProvided = 0,
+        ForceLocalSyncServerForTesting = 1,
+        LocalSimulatedOpponentOnly = 2
+    }
+
     /// <summary>
     /// Composition Root for Win With Words.
     /// Wires Splash -> Main Menu -> How to Play / Settings -> Skillz (Real SDK or Mock) -> 8-Question Match -> Results.
@@ -28,6 +37,16 @@ namespace WinWithWords.App
     {
         [Header("Competition Platform Mode")]
         [SerializeField] private SkillzProviderMode _skillzMode = SkillzProviderMode.AutoRealOnDeviceMockInEditor;
+        [SerializeField] private SyncTransportMode _syncTransportMode = SyncTransportMode.AutoUseSkillzSyncWhenEndpointProvided;
+
+        [Header("Skillz Sync Server TLS & Local Test Settings")]
+        [SerializeField] private string _syncTlsTargetHost = SkillzSyncTlsConfig.DevExampleTargetHost;
+        [SerializeField] private string _syncTlsPublicKeyHex = SkillzSyncTlsConfig.DevExamplePublicKeyHex;
+        [SerializeField] private string _localSyncHost = "127.0.0.1";
+        [SerializeField] private int _localSyncPort = 10140;
+        [SerializeField] private string _localSyncMatchId = "fe01637a";
+        [SerializeField] private string _localSyncMatchToken = "dummytoken";
+        [SerializeField] private string _localSyncPlayerId = "111111";
 
         [Header("App Shell Settings")]
         [SerializeField, Range(0f, 3f)] private float _splashDurationSeconds = 1.2f;
@@ -54,6 +73,7 @@ namespace WinWithWords.App
         private ISkillzService _skillzService;
         private QuestionManager _questionManager;
         private LocalSimulatedTransport _localTransport;
+        private SkillzSyncTransport _syncTransport;
         private MatchManager _matchManager;
         private GreyboxUIRoot _uiRoot;
 
@@ -137,7 +157,12 @@ namespace WinWithWords.App
                 return;
             }
 
-            if (_localTransport != null && _matchManager != null && _matchManager.CurrentState != MatchState.Results)
+            if (_syncTransport != null && _matchManager != null && _matchManager.CurrentState != MatchState.Results)
+            {
+                _syncTransport.PumpEvents();
+                _matchManager.Tick(deltaMs, _syncTransport.EstimatedServerTimeMs);
+            }
+            else if (_localTransport != null && _matchManager != null && _matchManager.CurrentState != MatchState.Results)
             {
                 _localTransport.AdvanceTime(deltaMs);
                 _matchManager.Tick(deltaMs, _localTransport.CurrentServerTimeMs);
@@ -304,12 +329,6 @@ namespace WinWithWords.App
         {
             CleanupActiveMatch();
 
-            if (_questionManager == null || _questionManager.AvailableQuestionCount < MatchConfig.ConfirmedQuestionsPerMatch)
-            {
-                Debug.LogError("[WinWithWords] Cannot start match: insufficient validated questions.");
-                return;
-            }
-
             _uiRoot.AppShell.HideAllShellPanels();
             _uiRoot.ResultsUI.Hide();
 
@@ -321,42 +340,88 @@ namespace WinWithWords.App
                 questionRevealDurationMs: _revealSeconds * 1000,
                 allowEarlyQuestionTransition: _allowEarlyQuestionTransition);
 
-            int? seed = matchInfo.MatchId != null ? matchInfo.MatchId.GetHashCode() : (int?)null;
-            IReadOnlyList<QuestionRecord> matchQuestions = _questionManager.SelectMatchQuestions(
-                matchConfig.QuestionsPerMatch,
-                deterministicSeed: seed);
+            var tlsConfig = new SkillzSyncTlsConfig(
+                string.IsNullOrWhiteSpace(_syncTlsTargetHost) ? SkillzSyncTlsConfig.DevExampleTargetHost : _syncTlsTargetHost,
+                string.IsNullOrWhiteSpace(_syncTlsPublicKeyHex) ? SkillzSyncTlsConfig.DevExamplePublicKeyHex : _syncTlsPublicKeyHex);
 
-            var opponentConfig = new SimulatedOpponentConfig
+            IMultiplayerTransport selectedTransport = null;
+            SkillzMatchInfo effectiveMatchInfo = matchInfo;
+            string banner;
+
+            if (_syncTransportMode == SyncTransportMode.ForceLocalSyncServerForTesting)
             {
-                AccuracyProbability = _mockOpponentAccuracy,
-                MinReactionMs = _mockOpponentMinReactionMs,
-                MaxReactionMs = _mockOpponentMaxReactionMs
-            };
+                var endpoint = new SkillzSyncEndpoint(_localSyncHost, _localSyncPort, tlsConfig);
+                _syncTransport = new SkillzSyncTransport(endpoint);
+                selectedTransport = _syncTransport;
 
-            var simulatedOpponent = new SimulatedOpponent(
-                matchInfo.OpponentPlayerId,
-                matchInfo.OpponentPlayerName,
-                opponentConfig);
+                string localId = string.IsNullOrWhiteSpace(_localSyncPlayerId) ? matchInfo.LocalPlayerId : _localSyncPlayerId.Trim();
+                effectiveMatchInfo = new SkillzMatchInfo(
+                    matchId: _localSyncMatchId,
+                    localPlayerId: localId,
+                    localPlayerName: $"Player {localId}",
+                    opponentPlayerId: matchInfo.OpponentPlayerId,
+                    opponentPlayerName: matchInfo.OpponentPlayerName,
+                    isRealTimeSynchronous: true,
+                    connectionEndpoint: $"{_localSyncHost}:{_localSyncPort}",
+                    connectionToken: _localSyncMatchToken,
+                    environment: matchInfo.Environment);
 
-            var localSummary = new PlayerSummary(matchInfo.LocalPlayerId, matchInfo.LocalPlayerName);
+                banner = $"[SKILLZ SYNC SERVER • LOCAL 2-CLIENT TEST • {_localSyncHost}:{_localSyncPort}]";
+            }
+            else if (_syncTransportMode == SyncTransportMode.AutoUseSkillzSyncWhenEndpointProvided &&
+                     matchInfo.IsRealTimeSynchronous &&
+                     SkillzSyncEndpoint.TryParse(matchInfo.ConnectionEndpoint, tlsConfig, out SkillzSyncEndpoint realEndpoint))
+            {
+                _syncTransport = new SkillzSyncTransport(realEndpoint);
+                selectedTransport = _syncTransport;
+                banner = $"[SKILLZ SYNC SERVER • LIVE 1V1 • {matchInfo.MatchId}]";
+            }
+            else
+            {
+                if (_questionManager == null || _questionManager.AvailableQuestionCount < MatchConfig.ConfirmedQuestionsPerMatch)
+                {
+                    Debug.LogError("[WinWithWords] Cannot start local match: insufficient validated questions.");
+                    return;
+                }
 
-            _localTransport = new LocalSimulatedTransport(
-                matchConfig,
-                matchQuestions,
-                localSummary,
-                simulatedOpponent);
+                int? seed = matchInfo.MatchId != null ? matchInfo.MatchId.GetHashCode() : (int?)null;
+                IReadOnlyList<QuestionRecord> matchQuestions = _questionManager.SelectMatchQuestions(
+                    matchConfig.QuestionsPerMatch,
+                    deterministicSeed: seed);
 
-            _matchManager = new MatchManager(_skillzService, _localTransport, matchConfig);
+                var opponentConfig = new SimulatedOpponentConfig
+                {
+                    AccuracyProbability = _mockOpponentAccuracy,
+                    MinReactionMs = _mockOpponentMinReactionMs,
+                    MaxReactionMs = _mockOpponentMaxReactionMs
+                };
+
+                var simulatedOpponent = new SimulatedOpponent(
+                    matchInfo.OpponentPlayerId,
+                    matchInfo.OpponentPlayerName,
+                    opponentConfig);
+
+                var localSummary = new PlayerSummary(matchInfo.LocalPlayerId, matchInfo.LocalPlayerName);
+
+                _localTransport = new LocalSimulatedTransport(
+                    matchConfig,
+                    matchQuestions,
+                    localSummary,
+                    simulatedOpponent);
+                selectedTransport = _localTransport;
+
+                banner = _skillzService.IsMockProvider
+                    ? $"[MOCK SKILLZ • LOCAL SIMULATED 1V1 • {matchInfo.MatchId} — NOT ONLINE]"
+                    : $"[SKILLZ SANDBOX • {matchInfo.MatchId} • LOCAL TRANSPORT — SYNC SERVER NOT ASSIGNED]";
+            }
+
+            _matchManager = new MatchManager(_skillzService, selectedTransport, matchConfig);
             _matchManager.MatchFinished += HandleMatchFinished;
 
             _uiRoot.GameplayUI.AttachMatchManager(_matchManager);
-
-            string banner = _skillzService.IsMockProvider
-                ? $"[MOCK SKILLZ • LOCAL SIMULATED 1V1 • {matchInfo.MatchId} — NOT ONLINE]"
-                : $"[SKILLZ SANDBOX • {matchInfo.MatchId} • LOCAL TRANSPORT — ONLINE SERVER PENDING]";
             _uiRoot.GameplayUI.SetEnvironmentBanner(banner);
 
-            _matchManager.StartMatchSession(matchInfo);
+            _matchManager.StartMatchSession(effectiveMatchInfo);
             _lastRealtimeSeconds = Time.realtimeSinceStartupAsDouble;
         }
 
@@ -391,6 +456,12 @@ namespace WinWithWords.App
                     _uiRoot.GameplayUI.DetachMatchManager();
                 _matchManager.Dispose();
                 _matchManager = null;
+            }
+
+            if (_syncTransport != null)
+            {
+                _syncTransport.Dispose();
+                _syncTransport = null;
             }
 
             if (_localTransport != null)

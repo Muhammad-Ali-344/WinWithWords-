@@ -55,6 +55,20 @@ crashlytics-build.properties
 TestResults/
 *.xml.bak
 
+# Skillz Sync Server Gradle build outputs & local secrets/certs
+Server/**/.gradle/
+Server/**/build/
+Server/**/gradle.properties
+Server/**/resources/certs/*.key
+Server/**/resources/certs/*.crt
+Server/**/PRIVATE_KEY
+Server/**/PUBLIC_KEY
+PRIVATE_KEY
+PUBLIC_KEY
+*.key
+*.crt
+*.pem
+
 # OS junk
 .DS_Store
 .DS_Store?

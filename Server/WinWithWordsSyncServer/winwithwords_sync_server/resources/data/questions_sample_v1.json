@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0.0",
+  "contentVersion": "0.1.0-phase1-sample",
+  "questions": [
+    {
+      "id": "Q001",
+      "category": "Synonyms",
+      "difficulty": "Easy",
+      "question": "Which word is a synonym for Happy?",
+      "options": ["Angry", "Joyful", "Nervous", "Tired"],
+      "correctAnswerIndex": 1
+    },
+    {
+      "id": "Q002",
+      "category": "Antonyms",
+      "difficulty": "Easy",
+      "question": "Which word is an antonym for Ancient?",
+      "options": ["Modern", "Dusty", "Fragile", "Silent"],
+      "correctAnswerIndex": 0
+    },
+    {
+      "id": "Q003",
+      "category": "Vocabulary",
+      "difficulty": "Easy",
+      "question": "What does the word 'Benevolent' mean?",
+      "options": ["Extremely loud", "Kind and generous", "Easily broken", "Slow to react"],
+      "correctAnswerIndex": 1
+    },
+    {
+      "id": "Q004",
+      "category": "Spelling",
+      "difficulty": "Medium",
+      "question": "Choose the correctly spelled word meaning 'to provide space or adapt':",
+      "options": ["Accomodate", "Acommodate", "Accommodate", "Accommadate"],
+      "correctAnswerIndex": 2
+    },
+    {
+      "id": "Q005",
+      "category": "Grammar",
+      "difficulty": "Medium",
+      "question": "Choose the grammatically correct sentence:",
+      "options": [
+        "Each of the pilots have checked their radar.",
+        "Each of the pilots has checked the radar.",
+        "Each of the pilots are checking the radar.",
+        "Each of the pilots were checked the radar."
+      ],
+      "correctAnswerIndex": 1
+    },
+    {
+      "id": "Q006",
+      "category": "Vocabulary",
+      "difficulty": "Medium",
+      "question": "Which word best describes something that lasts for only a very short time?",
+      "options": ["Perpetual", "Ephemeral", "Rigid", "Tangible"],
+      "correctAnswerIndex": 1
+    },
+    {
+      "id": "Q007",
+      "category": "Spelling",
+      "difficulty": "Hard",
+      "question": "Fill in the missing letters for 'Con___entious' (careful and thorough):",
+      "options": ["sci", "ci", "sc", "si"],
+      "correctAnswerIndex": 0
+    },
+    {
+      "id": "Q008",
+      "category": "Synonyms",
+      "difficulty": "Hard",
+      "question": "Which word is closest in meaning to 'Ubiquitous'?",
+      "options": ["Hidden", "Omnipresent", "Obsolete", "Uncertain"],
+      "correctAnswerIndex": 1
+    }
+  ]
+}

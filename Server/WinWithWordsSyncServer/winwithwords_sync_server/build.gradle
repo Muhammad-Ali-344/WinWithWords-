@@ -1,0 +1,60 @@
+apply plugin: 'application'
+mainClassName = 'com.winwithwords.sync.Main'
+
+run.doFirst {
+    environment 'scriptsPath', project(':winwithwords_sync_server').projectDir.absolutePath + '/src/main/groovy/com/winwithwords/sync/scripts/'
+    environment 'fbsPath', project(':winwithwords_sync_server').projectDir.absolutePath + '/generated/flatbuffers/'
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = []
+        }
+        groovy {
+            srcDirs = ['src/main/groovy', 'generated']
+            exclude 'com/winwithwords/sync/scripts/**'
+        }
+        resources {
+            srcDirs = ['resources/certs', 'resources/data', 'src/main/groovy/com/winwithwords/sync/scripts']
+        }
+    }
+    test {
+        java {
+            srcDirs = []
+        }
+        groovy {
+            srcDirs = ['src/test/groovy']
+        }
+        resources {
+            srcDirs = ['resources/data']
+        }
+    }
+}
+
+dependencies {
+    compile fileTree(dir: 'libs', include: '*.jar')
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+task exportDockerImageArchive(type: Exec) {
+    dependsOn('jar')
+    commandLine 'sh', '-c', 'rm -rf build/docker && mkdir -p build/docker/source && cp build/libs/' + project.name + '.jar build/docker/source/server.jar && cp ../Dockerfile build/docker/source/. && cp ../healthcheck.sh build/docker/source/. && cd build/docker/source && docker build --platform linux/amd64 -t ' + project.name + ' . && docker save -o ../' + project.name + '_$(date +%m.%d.%Y).tar ' + project.name + ' && cd .. && rm -rf source'
+}
+
+jar {
+    manifest {
+        attributes "Main-Class": "com.winwithwords.sync.Main"
+    }
+
+    from {
+        configurations.compile.collect { it.isDirectory() ? it : zipTree(it) }
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+}

@@ -30,4 +30,13 @@ namespace WinWithWords.Multiplayer
         void SendEvent(MatchEventEnvelope envelope);
         void Disconnect();
     }
+
+    /// <summary>
+    /// Optional capability for authoritative transports (such as Skillz Sync Server)
+    /// that support explicit forfeit signaling (Opcode 3) before closing the socket.
+    /// </summary>
+    public interface IMultiplayerForfeitSender
+    {
+        void SendForfeit();
+    }
 }

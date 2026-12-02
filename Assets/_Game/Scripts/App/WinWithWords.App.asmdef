@@ -5,6 +5,7 @@
         "WinWithWords.Core",
         "WinWithWords.Questions",
         "WinWithWords.Multiplayer",
+        "WinWithWords.Multiplayer.SkillzSync",
         "WinWithWords.Skillz",
         "WinWithWords.Skillz.Mock",
         "WinWithWords.Gameplay",

@@ -1,0 +1,2 @@
+rootProject.name = 'WinWithWordsSyncServer'
+include 'winwithwords_sync_server'

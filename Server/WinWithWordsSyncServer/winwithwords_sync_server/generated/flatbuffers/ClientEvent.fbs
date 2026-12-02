@@ -1,0 +1,7 @@
+table ClientEvent {
+    opcode: short = 13;
+    eventType: short = 0;
+    questionIndex: int = -1;
+    optionIndex: int = -1;
+    sequence: long = 0;
+}

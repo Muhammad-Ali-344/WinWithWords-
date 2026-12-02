@@ -55,4 +55,13 @@ namespace WinWithWords.Skillz
         void AbortMatch(string reason);
         void ReturnToSkillz();
     }
+
+    /// <summary>
+    /// Optional anti-cheat capability for pushing authoritative mid-match score updates
+    /// to Skillz via SkillzCrossPlatform.UpdatePlayersCurrentScore(int).
+    /// </summary>
+    public interface ISkillzLiveScoreReporter
+    {
+        void UpdatePlayersCurrentScore(int authoritativeCurrentScore);
+    }
 }
